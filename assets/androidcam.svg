@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8839ef"/>
+      <stop offset="55%" stop-color="#6d2bd0"/>
+      <stop offset="100%" stop-color="#3b2667"/>
+    </linearGradient>
+    <linearGradient id="lensOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#313244"/>
+      <stop offset="100%" stop-color="#11111b"/>
+    </linearGradient>
+    <radialGradient id="lensGlass" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#74c7ec"/>
+      <stop offset="35%" stop-color="#3a5ba0"/>
+      <stop offset="75%" stop-color="#1e1e2e"/>
+      <stop offset="100%" stop-color="#0b0b12"/>
+    </radialGradient>
+  </defs>
+  <!-- App rounded square background -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)"/>
+  <!-- Subtle smartphone frame -->
+  <rect x="116" y="76" width="280" height="360" rx="44" fill="#1e1e2e" stroke="#cdd6f4" stroke-opacity="0.22" stroke-width="6"/>
+  <!-- Camera module island -->
+  <rect x="148" y="108" width="216" height="216" rx="48" fill="#181825" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+  <!-- Main lens ring -->
+  <circle cx="256" cy="216" r="82" fill="url(#lensOuter)" stroke="#cba6f7" stroke-opacity="0.45" stroke-width="5"/>
+  <!-- Lens glass -->
+  <circle cx="256" cy="216" r="58" fill="url(#lensGlass)"/>
+  <!-- Inner aperture -->
+  <circle cx="256" cy="216" r="26" fill="#0d0d16"/>
+  <!-- Specular highlights -->
+  <circle cx="234" cy="192" r="14" fill="#ffffff" fill-opacity="0.65"/>
+  <circle cx="274" cy="236" r="6" fill="#89dceb" fill-opacity="0.55"/>
+  <!-- Live Android green status indicator -->
+  <circle cx="332" cy="140" r="14" fill="#40a02b"/>
+  <circle cx="332" cy="140" r="14" fill="#a6e3a1" fill-opacity="0.35"/>
+  <!-- USB/Webcam bottom bar accent -->
+  <rect x="212" y="366" width="88" height="16" rx="8" fill="#a6e3a1"/>
+</svg>

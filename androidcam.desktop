@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=AndroidCam
+Comment=Usa tu Android como webcam USB (adb + scrcpy + V4L2/PipeWire)
+Exec=androidcam-gui
+Icon=androidcam
+StartupWMClass=AndroidCam
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;
+Keywords=webcam;android;scrcpy;camera;v4l2;pipewire;
+StartupNotify=true
