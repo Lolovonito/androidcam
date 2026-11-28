@@ -1,0 +1,160 @@
+name: Build & Publish Release (Linux & Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach binaries to (e.g. v1.1.0)'
+        required: true
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Download latest scrcpy for Linux x86_64
+        run: |
+          mkdir -p linux/resources/scrcpy
+          URL=$(curl -sS https://api.github.com/repos/Genymobile/scrcpy/releases/latest \
+            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next(a['browser_download_url'] for a in assets if 'linux-x86_64' in a['name'] and a['name'].endswith('.tar.gz')))")
+          echo "Downloading $URL"
+          curl -fSL "$URL" -o /tmp/scrcpy-linux.tar.gz
+          tar -xzf /tmp/scrcpy-linux.tar.gz -C /tmp
+          cp -a /tmp/scrcpy-linux-x86_64-*/* linux/resources/scrcpy/
+          chmod +x linux/resources/scrcpy/scrcpy linux/resources/scrcpy/adb
+
+      - name: Build Linux bundle with PyInstaller
+        run: |
+          cp androidcam.py linux/AndroidCam.py
+          cd linux
+          pyinstaller --noconfirm AndroidCam.spec
+          cp setup-linux-camera.sh dist/AndroidCam/setup-linux-camera.sh
+          cp wireplumber/50-androidcam.conf dist/AndroidCam/50-androidcam.conf
+          cp ../LICENSE dist/AndroidCam/LICENSE
+          cp ../THIRD_PARTY_LICENSES.md dist/AndroidCam/THIRD_PARTY_LICENSES.md
+          cp ../README.md dist/AndroidCam/README.md
+          chmod +x dist/AndroidCam/AndroidCam dist/AndroidCam/setup-linux-camera.sh
+
+      - name: Package Linux archive
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p out
+          tar -C linux/dist -czf "out/AndroidCam-${TAG}-Linux-x86_64.tar.gz" AndroidCam
+          ls -lh out/
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: out/*
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Download latest scrcpy for Windows x64
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows/resources/scrcpy | Out-Null
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/Genymobile/scrcpy/releases/latest"
+          $asset = $rel.assets | Where-Object { $_.name -like "*win64*.zip" } | Select-Object -First 1
+          Write-Host "Downloading $($asset.browser_download_url)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "$env:TEMP\scrcpy-win64.zip"
+          Expand-Archive -Path "$env:TEMP\scrcpy-win64.zip" -DestinationPath "$env:TEMP\scrcpy-win64" -Force
+          $inner = Get-ChildItem -Path "$env:TEMP\scrcpy-win64" -Directory | Select-Object -First 1
+          Copy-Item -Path "$($inner.FullName)\*" -Destination "windows/resources/scrcpy/" -Recurse -Force
+
+      - name: Build Windows onefile EXE and portable ZIP
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          Copy-Item androidcam.py windows/AndroidCam.py -Force
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+
+          Push-Location windows
+          # 1. Onefile EXE (with embedded icon)
+          pyinstaller --noconfirm AndroidCam.spec
+          Copy-Item "dist\AndroidCam.exe" "..\out\AndroidCam-$env:TAG-Windows.exe" -Force
+
+          # 2. Portable onedir ZIP (fast startup, includes icon & docs)
+          pyinstaller --noconfirm --onedir --windowed --name AndroidCam `
+            --icon ..\assets\androidcam.ico `
+            --add-data "resources;resources" `
+            --add-data "..\assets;assets" `
+            --collect-all ttkbootstrap `
+            --collect-all PIL `
+            --distpath dist_portable `
+            AndroidCam.py
+          Copy-Item "..\LICENSE" "dist_portable\AndroidCam\LICENSE" -Force
+          Copy-Item "..\THIRD_PARTY_LICENSES.md" "dist_portable\AndroidCam\THIRD_PARTY_LICENSES.md" -Force
+          Copy-Item "..\README.md" "dist_portable\AndroidCam\README.md" -Force
+          Compress-Archive -Path "dist_portable\AndroidCam" -DestinationPath "..\out\AndroidCam-$env:TAG-Windows-portable.zip" -Force
+          Pop-Location
+          Get-ChildItem out
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: out/*
+
+  publish-release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum AndroidCam-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "AndroidCam $TAG (Linux & Windows)" --generate-notes
+          fi
+          gh release upload "$TAG" artifacts/* --clobber
