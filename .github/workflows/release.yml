@@ -154,7 +154,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "AndroidCam $TAG (Linux & Windows)" --generate-notes
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "${{ github.repository }}" --title "AndroidCam $TAG (Linux & Windows)" --generate-notes
           fi
-          gh release upload "$TAG" artifacts/* --clobber
+          gh release upload "$TAG" -R "${{ github.repository }}" artifacts/* --clobber
